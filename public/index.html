@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="fr" class="transition-colors duration-300">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Todo Tracker - Gestion de Tâches</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class'
+    }
+  </script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    .task-timer-active {
+      animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+    .tag {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 0.75rem;
+      margin: 2px;
+    }
+  </style>
+</head>
+<body class="bg-gray-100 dark:bg-gray-900 min-h-screen transition-colors duration-300">
+  <div class="container mx-auto px-4 py-8">
+    <!-- Header -->
+    <header class="mb-8 flex justify-between items-start">
+      <div>
+        <h1 class="text-4xl font-bold text-gray-800 dark:text-white mb-2">Todo Tracker</h1>
+        <p class="text-gray-600 dark:text-gray-400">Gérez vos projets et suivez votre temps</p>
+      </div>
+      <div class="flex gap-3 items-center">
+        <!-- User Info -->
+        <div id="userInfo" class="hidden bg-white dark:bg-gray-800 px-4 py-2 rounded-lg shadow">
+          <span class="text-sm text-gray-700 dark:text-gray-300">
+            <i class="fas fa-user mr-2"></i>
+            <span id="userName"></span>
+          </span>
+        </div>
+        <button id="logoutBtn" onclick="handleLogout()" class="hidden bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg transition">
+          <i class="fas fa-sign-out-alt mr-2"></i>Déconnexion
+        </button>
+        <button onclick="toggleTheme()" class="bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 px-4 py-2 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition">
+          <i class="fas fa-moon dark:hidden"></i>
+          <i class="fas fa-sun hidden dark:inline"></i>
+        </button>
+        <button onclick="showStatsModal()" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg transition">
+          <i class="fas fa-chart-bar mr-2"></i>Statistiques
+        </button>
+        <button onclick="showSessionsModal()" class="bg-purple-500 hover:bg-purple-600 text-white px-4 py-2 rounded-lg transition">
+          <i class="fas fa-history mr-2"></i>Historique
+        </button>
+      </div>
+    </header>
+
+    <!-- Projet actuel -->
+    <div id="currentProjectSection" class="mb-6 bg-gradient-to-r from-blue-500 to-purple-600 dark:from-blue-600 dark:to-purple-700 rounded-lg p-6 text-white shadow-lg">
+      <div class="flex justify-between items-center">
+        <div>
+          <p class="text-sm opacity-90 mb-1">Projet actuel</p>
+          <h2 id="currentProjectName" class="text-2xl font-bold">Aucun projet sélectionné</h2>
+          <p id="currentProjectDesc" class="text-sm opacity-90 mt-1"></p>
+        </div>
+        <div id="currentProjectStats" class="text-right">
+          <div class="text-3xl font-bold" id="currentProgressPercent">0%</div>
+          <div class="text-sm opacity-90" id="currentProgressText">0/0 tâches</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <!-- Colonne projets -->
+      <div class="lg:col-span-1">
+        <div class="bg-white dark:bg-gray-800 rounded-lg shadow-md p-6 transition-colors">
+          <div class="flex justify-between items-center mb-4">
+            <h2 class="text-xl font-semibold text-gray-800 dark:text-white">Projets</h2>
+            <button onclick="showProjectModal()" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg text-sm transition">
+              <i class="fas fa-plus mr-1"></i> Nouveau
+            </button>
+          </div>
+          <div id="projectsList" class="space-y-2">
+            <!-- Liste des projets -->
+          </div>
+        </div>
+
+        <!-- Section Tags -->
+        <div class="bg-white dark:bg-gray-800 rounded-lg shadow-md p-6 mt-6 transition-colors">
+          <div class="flex justify-between items-center mb-4">
+            <h2 class="text-xl font-semibold text-gray-800 dark:text-white">Tags</h2>
+            <button onclick="showTagModal()" class="bg-indigo-500 hover:bg-indigo-600 text-white px-3 py-1 rounded text-sm transition">
+              <i class="fas fa-plus"></i>
+            </button>
+          </div>
+          <div id="tagsList" class="flex flex-wrap gap-2">
+            <!-- Liste des tags -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Colonne tâches -->
+      <div class="lg:col-span-2">
+        <div class="bg-white dark:bg-gray-800 rounded-lg shadow-md p-6 transition-colors">
+          <div class="flex justify-between items-center mb-4">
+            <h2 class="text-xl font-semibold text-gray-800 dark:text-white">Tâches</h2>
+            <button onclick="showTaskModal()" class="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg text-sm transition" id="newTaskBtn">
+              <i class="fas fa-plus mr-1"></i> Nouvelle tâche
+            </button>
+          </div>
+
+          <!-- Filtres dynamiques -->
+          <div id="filtersContainer" class="mb-4 p-4 bg-gray-50 dark:bg-gray-700 rounded-lg">
+            <h3 class="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">Filtrer par tags :</h3>
+            <div id="filtersList" class="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <!-- Les filtres seront générés dynamiquement -->
+            </div>
+          </div>
+
+          <div id="tasksList" class="space-y-3">
+            <!-- Liste des tâches -->
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Projet -->
+  <div id="projectModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div class="bg-white dark:bg-gray-800 rounded-lg p-8 max-w-md w-full mx-4 transition-colors">
+      <h3 class="text-2xl font-bold mb-4 text-gray-800 dark:text-white" id="projectModalTitle">Nouveau Projet</h3>
+      <form id="projectForm" class="space-y-4">
+        <input type="hidden" id="projectId">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Nom du projet</label>
+          <input type="text" id="projectName" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Description</label>
+          <textarea id="projectDescription" rows="3" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition"></textarea>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Couleur</label>
+          <input type="color" id="projectColor" value="#3b82f6" class="w-full h-10 rounded-lg cursor-pointer">
+        </div>
+        <div class="flex gap-2">
+          <button type="submit" class="flex-1 bg-blue-500 hover:bg-blue-600 text-white py-2 rounded-lg font-medium transition">
+            Enregistrer
+          </button>
+          <button type="button" onclick="closeProjectModal()" class="flex-1 bg-gray-300 hover:bg-gray-400 dark:bg-gray-600 dark:hover:bg-gray-500 text-gray-800 dark:text-white py-2 rounded-lg font-medium transition">
+            Annuler
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Tâche -->
+  <div id="taskModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div class="bg-white dark:bg-gray-800 rounded-lg p-8 max-w-md w-full mx-4 transition-colors">
+      <h3 class="text-2xl font-bold mb-4 text-gray-800 dark:text-white" id="taskModalTitle">Nouvelle Tâche</h3>
+      <form id="taskForm" class="space-y-4">
+        <input type="hidden" id="taskId">
+        <input type="hidden" id="taskProjectId">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Titre</label>
+          <input type="text" id="taskTitle" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent transition">
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Description</label>
+          <textarea id="taskDescription" rows="2" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent transition"></textarea>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Durée (min)</label>
+            <input type="number" id="taskDuration" min="0" value="30" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent transition">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Priorité</label>
+            <select id="taskPriority" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent transition">
+              <option value="low">Basse</option>
+              <option value="medium" selected>Moyenne</option>
+              <option value="high">Haute</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Rappel (date et heure)</label>
+          <input type="datetime-local" id="taskReminder" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent transition">
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Tags</label>
+          <div id="taskTagsSelect" class="flex flex-wrap gap-2 mb-2">
+            <!-- Tags sélectionnables -->
+          </div>
+        </div>
+
+        <!-- Section Sous-tâches -->
+        <div id="subtasksSection" class="hidden">
+          <div class="flex justify-between items-center mb-2">
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Sous-tâches (étapes)</label>
+            <button type="button" id="addSubtaskBtn" onclick="addSubtaskInput()" class="text-blue-500 hover:text-blue-600 text-sm">
+              <i class="fas fa-plus mr-1"></i>Ajouter une étape
+            </button>
+          </div>
+          <div id="subtasksList" class="space-y-2 max-h-60 overflow-y-auto">
+            <!-- Liste des sous-tâches -->
+          </div>
+          <div id="subtasksNewTaskMessage" class="hidden text-xs text-gray-500 dark:text-gray-400 bg-blue-50 dark:bg-blue-900/20 p-3 rounded mt-2">
+            <i class="fas fa-info-circle mr-1"></i>
+            Enregistrez d'abord cette tâche pour pouvoir ajouter des étapes.
+          </div>
+        </div>
+
+        <div class="flex gap-2">
+          <button type="submit" class="flex-1 bg-green-500 hover:bg-green-600 text-white py-2 rounded-lg font-medium transition">
+            Enregistrer
+          </button>
+          <button type="button" onclick="closeTaskModal()" class="flex-1 bg-gray-300 hover:bg-gray-400 dark:bg-gray-600 dark:hover:bg-gray-500 text-gray-800 dark:text-white py-2 rounded-lg font-medium transition">
+            Annuler
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Tag -->
+  <div id="tagModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div class="bg-white dark:bg-gray-800 rounded-lg p-8 max-w-md w-full mx-4 transition-colors">
+      <h3 class="text-2xl font-bold mb-4 text-gray-800 dark:text-white">Nouveau Tag</h3>
+      <form id="tagForm" class="space-y-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Nom</label>
+          <input type="text" id="tagName" required class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition">
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Couleur</label>
+          <input type="color" id="tagColor" value="#6366f1" class="w-full h-10 rounded-lg cursor-pointer">
+        </div>
+        <div class="flex gap-2">
+          <button type="submit" class="flex-1 bg-indigo-500 hover:bg-indigo-600 text-white py-2 rounded-lg font-medium transition">
+            Créer
+          </button>
+          <button type="button" onclick="closeTagModal()" class="flex-1 bg-gray-300 hover:bg-gray-400 dark:bg-gray-600 dark:hover:bg-gray-500 text-gray-800 dark:text-white py-2 rounded-lg font-medium transition">
+            Annuler
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Statistiques -->
+  <div id="statsModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 overflow-auto">
+    <div class="bg-white dark:bg-gray-800 rounded-lg p-8 max-w-4xl w-full mx-4 my-8 transition-colors">
+      <div class="flex justify-between items-center mb-6">
+        <h3 class="text-2xl font-bold text-gray-800 dark:text-white">Statistiques</h3>
+        <button onclick="closeStatsModal()" class="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
+          <i class="fas fa-times text-xl"></i>
+        </button>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div>
+          <h4 class="text-lg font-semibold text-gray-700 dark:text-gray-300 mb-3">Tâches par statut</h4>
+          <canvas id="tasksStatusChart"></canvas>
+        </div>
+        <div>
+          <h4 class="text-lg font-semibold text-gray-700 dark:text-gray-300 mb-3">Temps par projet</h4>
+          <canvas id="timePerProjectChart"></canvas>
+        </div>
+        <div class="md:col-span-2">
+          <h4 class="text-lg font-semibold text-gray-700 dark:text-gray-300 mb-3">Progression hebdomadaire</h4>
+          <canvas id="weeklyProgressChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Historique Sessions -->
+  <div id="sessionsModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 overflow-auto">
+    <div class="bg-white dark:bg-gray-800 rounded-lg p-8 max-w-4xl w-full mx-4 my-8 transition-colors">
+      <div class="flex justify-between items-center mb-6">
+        <h3 class="text-2xl font-bold text-gray-800 dark:text-white">Historique des sessions</h3>
+        <button onclick="closeSessionsModal()" class="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
+          <i class="fas fa-times text-xl"></i>
+        </button>
+      </div>
+      <div id="sessionsList" class="space-y-3">
+        <!-- Liste des sessions -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Détails Projet -->
+  <div id="projectDetailModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 overflow-auto">
+    <div class="bg-white dark:bg-gray-800 rounded-lg p-8 max-w-5xl w-full mx-4 my-8 transition-colors">
+      <div class="flex justify-between items-center mb-6">
+        <div class="flex items-center gap-3">
+          <div id="projectDetailColor" class="w-4 h-4 rounded-full"></div>
+          <h3 id="projectDetailName" class="text-2xl font-bold text-gray-800 dark:text-white"></h3>
+        </div>
+        <button onclick="closeProjectDetailModal()" class="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200">
+          <i class="fas fa-times text-xl"></i>
+        </button>
+      </div>
+
+      <!-- Description -->
+      <p id="projectDetailDescription" class="text-gray-600 dark:text-gray-400 mb-6"></p>
+
+      <!-- Statistiques principales -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+        <div class="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-lg">
+          <div class="text-2xl font-bold text-blue-600 dark:text-blue-400" id="projectDetailTotalTasks">0</div>
+          <div class="text-sm text-gray-600 dark:text-gray-400">Tâches totales</div>
+        </div>
+        <div class="bg-green-50 dark:bg-green-900/20 p-4 rounded-lg">
+          <div class="text-2xl font-bold text-green-600 dark:text-green-400" id="projectDetailCompletedTasks">0</div>
+          <div class="text-sm text-gray-600 dark:text-gray-400">Complétées</div>
+        </div>
+        <div class="bg-orange-50 dark:bg-orange-900/20 p-4 rounded-lg">
+          <div class="text-2xl font-bold text-orange-600 dark:text-orange-400" id="projectDetailTimeSpent">0h</div>
+          <div class="text-sm text-gray-600 dark:text-gray-400">Temps passé</div>
+        </div>
+        <div class="bg-purple-50 dark:bg-purple-900/20 p-4 rounded-lg">
+          <div class="text-2xl font-bold text-purple-600 dark:text-purple-400" id="projectDetailProgress">0%</div>
+          <div class="text-sm text-gray-600 dark:text-gray-400">Progression</div>
+        </div>
+      </div>
+
+      <!-- Barre de progression -->
+      <div class="mb-6">
+        <div class="flex justify-between text-sm text-gray-600 dark:text-gray-400 mb-2">
+          <span>Progression globale</span>
+          <span id="projectDetailProgressText">0/0 tâches</span>
+        </div>
+        <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-3">
+          <div id="projectDetailProgressBar" class="bg-gradient-to-r from-blue-500 to-purple-600 h-3 rounded-full transition-all" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- Temps estimé vs temps passé -->
+      <div class="grid grid-cols-2 gap-4 mb-6">
+        <div class="bg-gray-50 dark:bg-gray-700/50 p-4 rounded-lg">
+          <div class="text-sm text-gray-600 dark:text-gray-400 mb-1">Temps estimé total</div>
+          <div class="text-xl font-bold text-gray-800 dark:text-white" id="projectDetailEstimatedTime">0h 0m</div>
+        </div>
+        <div class="bg-gray-50 dark:bg-gray-700/50 p-4 rounded-lg">
+          <div class="text-sm text-gray-600 dark:text-gray-400 mb-1">Temps réel</div>
+          <div class="text-xl font-bold text-gray-800 dark:text-white" id="projectDetailActualTime">0h 0m</div>
+        </div>
+      </div>
+
+      <!-- Liste des tâches -->
+      <div>
+        <h4 class="text-lg font-semibold text-gray-700 dark:text-gray-300 mb-3">Tâches du projet</h4>
+        <div id="projectDetailTasksList" class="space-y-2 max-h-96 overflow-y-auto">
+          <!-- Liste des tâches -->
+        </div>
+      </div>
+
+      <!-- Bouton définir comme actuel -->
+      <div class="mt-6 flex gap-3">
+        <button onclick="setAsCurrentProjectFromDetail()" id="setCurrentProjectBtn" class="flex-1 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white py-3 rounded-lg font-semibold transition">
+          <i class="fas fa-star mr-2"></i>Définir comme projet actuel
+        </button>
+        <button onclick="closeProjectDetailModal()" class="px-6 bg-gray-300 hover:bg-gray-400 dark:bg-gray-600 dark:hover:bg-gray-500 text-gray-800 dark:text-white py-3 rounded-lg font-semibold transition">
+          Fermer
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
